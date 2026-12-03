@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{{ meeting_title }} · NexGen</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/live_meeting.css') }}">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+</head>
+<body class="meet-embed-body">
+<div class="meet-app" id="meetApp" data-room="{{ room_name }}" data-host="{{ 'true' if is_host else 'false' }}"
+     data-track="{{ 'true' if tracking_enabled else 'false' }}" data-session="{{ session_id }}"
+     data-name="{{ display_name|e }}" data-return="{{ return_url }}" data-embed="{{ 'true' if (request.args.get('embed') == '1' or popup_mode) else 'false' }}">
+  <header class="meet-header">
+    <div class="meet-brand"><span class="meet-brand-mark">N</span><span>NexGen <small>LIVE</small></span></div>
+    <div class="meet-header-right"><span class="recording-pill" id="recordingPill" hidden>● Recording</span><span class="meet-live-pill" id="meetStatus">Ready to join</span><button class="theme-switch" id="themeSwitch" title="Toggle light mode"><i class="fa-solid fa-sun"></i></button></div>
+  </header>
+  <section class="meet-prejoin" id="prejoin">
+    <div class="prejoin-card">
+      <div class="prejoin-copy"><span class="eyebrow">NEXGEN MEET</span><h1>{{ meeting_title }}</h1><p>Check your camera and microphone before joining.</p></div>
+      <div class="prejoin-preview"><video id="previewVideo" autoplay muted playsinline></video><div class="preview-placeholder" id="previewPlaceholder">Camera is off</div></div>
+      <input id="displayName" class="meet-name-input" aria-label="Your name" value="{{ display_name|e }}" maxlength="100">
+      <div class="prejoin-controls"><button id="preMic" class="meet-control active"><i class="fa-solid fa-microphone"></i> Microphone</button><button id="preCam" class="meet-control active"><i class="fa-solid fa-video"></i> Camera</button></div>
+      <button id="joinMeeting" class="meet-join-btn">Join meeting <i class="fa-solid fa-arrow-right"></i></button>
+      <p class="secure-note"><i class="fa-solid fa-lock"></i> Your connection is protected</p>
+    </div>
+  </section>
+  <main class="meet-main" id="meetingMain" hidden>
+    <section class="meet-stage"><div class="meet-stage-top"><span class="stage-title">{{ meeting_title }}</span><span id="peopleCount">0 participants</span></div><div class="meet-grid" id="videoGrid"></div></section>
+    <aside class="meet-sidepanel" id="sidePanel">
+      <div class="side-tabs"><button class="side-tab selected" data-tab="chat">Chat</button><button class="side-tab" data-tab="people">People</button><button class="side-close" id="closePanel" aria-label="Close panel">×</button></div>
+      <div class="side-content" id="chatTab"><div class="chat-messages" id="chatMessages"></div><form id="chatForm" class="chat-compose"><input id="chatInput" maxlength="1000" placeholder="Message everyone"><button aria-label="Send message"><i class="fa-solid fa-paper-plane"></i></button></form></div>
+      <div class="side-content" id="peopleTab" hidden><div id="lobbyRequests"></div><div id="peopleList"></div></div>
+    </aside>
+  </main>
+  <footer class="meet-toolbar" id="meetToolbar" hidden>
+    <button class="toolbar-btn" id="micBtn" title="Microphone"><i class="fa-solid fa-microphone"></i><span>Mic</span></button>
+    <button class="toolbar-btn" id="camBtn" title="Camera"><i class="fa-solid fa-video"></i><span>Camera</span></button>
+    <button class="toolbar-btn" id="shareBtn" title="Share screen"><i class="fa-solid fa-display"></i><span>Share</span></button>
+    <button class="toolbar-btn" id="chatBtn" title="Open chat"><i class="fa-regular fa-message"></i><span>Chat</span></button>
+    <button class="toolbar-btn" id="moreBtn" title="More options"><i class="fa-solid fa-ellipsis"></i><span>More</span></button>
+    <button class="toolbar-btn leave-btn" id="leaveBtn" title="Leave meeting"><i class="fa-solid fa-phone-slash"></i><span>Leave</span></button>
+  </footer>
+  <div class="meet-more-menu" id="moreMenu" hidden>
+    <button data-action="hand"><i class="fa-regular fa-hand"></i> Raise hand</button><button data-action="reaction"><i class="fa-regular fa-face-smile"></i> Send reaction</button>
+    <button data-action="mute-all" class="host-only" hidden><i class="fa-solid fa-microphone-slash"></i> Mute all</button>
+    <button data-action="end" class="host-only danger-text" hidden><i class="fa-solid fa-circle-stop"></i> End meeting for everyone</button>
+    <button data-action="settings"><i class="fa-solid fa-gear"></i> Settings</button>
+  </div>
+  <div class="meet-toast" id="meetToast" role="status"></div><canvas id="recordCanvas" width="1280" height="720" hidden></canvas>
+</div>
+<script>window.NEXGEN_MEETING={csrfToken:"",roomName:{{ room_name|tojson }},isHost:{{ is_host|tojson }}};</script>
+<script type="module" src="{{ url_for('static', filename='js/live_meeting.js') }}"></script>
+</body></html>

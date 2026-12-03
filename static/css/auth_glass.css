@@ -1,0 +1,127 @@
+/* Glass login screens (main sign-in + Admin / Trainer / Student login) over a looping video */
+body.auth-glass{
+  --ag-text:#15123d;--ag-sub:#2a2660;--ag-label:#1c1850;--ag-link:#4b23c9;--ag-motto:#2d1a78;
+  --ag-tint:rgba(255,255,255,.34);--ag-card-border:rgba(255,255,255,.55);
+  --ag-field:rgba(255,255,255,.34);--ag-field-border:rgba(255,255,255,.7);
+  background:#0b0a24 !important;min-height:100vh;
+}
+html.dark-mode body.auth-glass{
+  --ag-text:#fff;--ag-sub:rgba(255,255,255,.88);--ag-label:#fff;--ag-link:#d6c8ff;--ag-motto:#e4d9ff;
+  --ag-tint:rgba(10,8,36,.28);--ag-card-border:rgba(255,255,255,.3);
+  --ag-field:rgba(255,255,255,.16);--ag-field-border:rgba(255,255,255,.35);
+}
+.auth-bg-video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;background:#0b0a24;}
+.auth-bg-shade{display:none;}
+@media (prefers-reduced-motion:reduce){.auth-bg-video{display:none;}body.auth-glass{background:#0b0a24 url('../video/login-bg-poster.jpg') center/cover no-repeat !important;}}
+
+body.auth-glass .auth-wrap,
+html.dark-mode body.auth-glass .auth-wrap,
+html:not(.dark-mode) body.auth-glass .auth-wrap{background:transparent !important;}
+
+/* Very light glass so the video stays sharp */
+body.auth-glass .auth-card,
+html.dark-mode body.auth-glass .auth-card,
+html:not(.dark-mode) body.auth-glass .auth-card{
+  background:var(--ag-tint) !important;
+  -webkit-backdrop-filter:blur(5px) saturate(135%);backdrop-filter:blur(5px) saturate(135%);
+  border:1px solid var(--ag-card-border) !important;
+  box-shadow:0 20px 50px rgba(5,4,30,.28), inset 0 1px 0 rgba(255,255,255,.5) !important;
+  color:var(--ag-text);
+}
+body.auth-glass .auth-card::before{opacity:.95;}
+
+/* Logo centred, motto aligned under it */
+html body.auth-glass .auth-brand{flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:10px;}
+html body.auth-glass .auth-brand .brand-text{align-items:center;text-align:center;}
+html body.auth-glass .auth-brand h1.brand-name,
+html.dark-mode body.auth-glass .auth-brand h1.brand-name{color:var(--ag-text) !important;text-shadow:0 1px 10px rgba(255,255,255,.35);text-align:center;}
+html body.auth-glass .auth-brand .brand-motto,
+html.dark-mode body.auth-glass .auth-brand .brand-motto{justify-content:center;color:var(--ag-motto) !important;font-weight:700 !important;margin-top:4px;text-align:center;text-shadow:0 1px 8px rgba(255,255,255,.4);}
+html body.auth-glass .auth-brand .brand-motto::after{content:"";width:18px;height:1.5px;background:currentColor;opacity:.7;flex-shrink:0;}
+html body.auth-glass .auth-brand .brand-motto::before{opacity:.7;}
+
+/* Text */
+body.auth-glass .auth-card h2,
+html.dark-mode body.auth-glass .auth-card h2{color:var(--ag-text) !important;text-align:center;text-shadow:0 1px 8px rgba(255,255,255,.3);}
+body.auth-glass .auth-card p,
+body.auth-glass .auth-card p.subtitle,
+html.dark-mode body.auth-glass .auth-card p,
+body.auth-glass .auth-footer,
+html.dark-mode body.auth-glass .auth-footer{color:var(--ag-sub) !important;font-weight:500;}
+body.auth-glass .auth-card p.subtitle{text-align:center;}
+body.auth-glass .auth-card .form-group label{color:var(--ag-label) !important;font-weight:600;}
+body.auth-glass .auth-footer a,
+body.auth-glass .back-link,
+body.auth-glass .auth-links a{color:var(--ag-link) !important;font-weight:700;}
+body.auth-glass .auth-footer a:hover,body.auth-glass .back-link:hover{text-decoration:underline;}
+
+/* Role cards + hover */
+body.auth-glass .role-card,
+html.dark-mode body.auth-glass .role-card,
+body.auth-glass .role-card:nth-child(n){
+  position:relative;overflow:hidden;
+  background:rgba(255,255,255,.16) !important;
+  border:1px solid rgba(255,255,255,.5) !important;
+  -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
+  box-shadow:0 2px 8px rgba(5,4,30,.08) !important;
+  transition:transform .28s cubic-bezier(.2,.8,.2,1),background .28s,border-color .28s,box-shadow .28s !important;
+  cursor:pointer;
+}
+body.auth-glass .role-card::after{ /* light sweep */
+  content:"";position:absolute;top:0;left:-70%;width:45%;height:100%;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);
+  transform:skewX(-18deg);transition:left .6s ease;pointer-events:none;
+}
+body.auth-glass .role-card i{transition:transform .3s cubic-bezier(.2,.8,.2,1),box-shadow .3s !important;}
+body.auth-glass .role-card strong,
+html.dark-mode body.auth-glass .role-card strong{color:var(--ag-text) !important;transition:letter-spacing .25s,color .25s;}
+body.auth-glass .role-card span,
+html.dark-mode body.auth-glass .role-card span{color:var(--ag-sub) !important;font-weight:500;}
+
+body.auth-glass .role-card:hover,
+body.auth-glass .role-card:focus-visible{
+  transform:translateY(-8px) scale(1.035);
+  background:rgba(255,255,255,.42) !important;
+  border-color:#fff !important;
+  box-shadow:0 22px 40px rgba(5,4,30,.35), 0 0 0 1px rgba(255,255,255,.6) !important;
+  outline:none;
+}
+body.auth-glass .role-card:hover::after{left:130%;}
+body.auth-glass .role-card:hover i{transform:scale(1.18) rotate(-6deg);}
+body.auth-glass .role-card:hover strong{letter-spacing:.02em;}
+body.auth-glass .role-card:nth-child(1):hover{box-shadow:0 22px 40px rgba(5,4,30,.35), 0 0 28px rgba(124,77,255,.75) !important;}
+body.auth-glass .role-card:nth-child(1):hover i{box-shadow:0 8px 20px rgba(124,77,255,.55);}
+body.auth-glass .role-card:nth-child(2):hover{box-shadow:0 22px 40px rgba(5,4,30,.35), 0 0 28px rgba(28,154,214,.75) !important;}
+body.auth-glass .role-card:nth-child(2):hover i{box-shadow:0 8px 20px rgba(28,154,214,.55);}
+body.auth-glass .role-card:nth-child(3):hover{box-shadow:0 22px 40px rgba(5,4,30,.35), 0 0 28px rgba(240,140,27,.75) !important;}
+body.auth-glass .role-card:nth-child(3):hover i{box-shadow:0 8px 20px rgba(240,140,27,.55);}
+@media (prefers-reduced-motion:reduce){body.auth-glass .role-card:hover{transform:none;}body.auth-glass .role-card:hover i{transform:none;}}
+
+/* Inputs */
+body.auth-glass .auth-card .form-control,
+html.dark-mode body.auth-glass .auth-card .form-control{
+  background:var(--ag-field) !important;border:1px solid var(--ag-field-border) !important;color:var(--ag-text) !important;
+  transition:background .2s,border-color .2s,box-shadow .2s;
+}
+body.auth-glass .auth-card .form-control::placeholder{color:var(--ag-sub);opacity:.7;}
+body.auth-glass .auth-card .form-control:hover{background:rgba(255,255,255,.46) !important;}
+body.auth-glass .auth-card .form-control:focus,
+html.dark-mode body.auth-glass .auth-card .form-control:focus{background:rgba(255,255,255,.55) !important;border-color:#fff !important;box-shadow:0 0 0 3px rgba(255,255,255,.35) !important;}
+body.auth-glass .auth-card input:-webkit-autofill{-webkit-text-fill-color:var(--ag-text);transition:background-color 9999s ease-in-out 0s;}
+body.auth-glass .auth-card .btn-primary,body.auth-glass .auth-card button[type=submit]{transition:transform .2s,box-shadow .2s,filter .2s;}
+body.auth-glass .auth-card .btn-primary:hover,body.auth-glass .auth-card button[type=submit]:hover{transform:translateY(-2px);box-shadow:0 12px 24px rgba(91,52,214,.5) !important;}
+body.auth-glass .demo-hint,html.dark-mode body.auth-glass .demo-hint{background:rgba(255,255,255,.22);border:1px dashed rgba(255,255,255,.7);color:var(--ag-text);}
+body.auth-glass .flash-msg{backdrop-filter:blur(4px);}
+
+/* Top-right language / theme tools */
+body.auth-glass .auth-tools .topbar-select,
+body.auth-glass .auth-tools .theme-toggle{background:rgba(255,255,255,.3) !important;border:1px solid rgba(255,255,255,.6) !important;color:#15123d !important;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);}
+html.dark-mode body.auth-glass .auth-tools .topbar-select,
+html.dark-mode body.auth-glass .auth-tools .theme-toggle{color:#fff !important;background:rgba(255,255,255,.18) !important;}
+body.auth-glass .auth-tools .topbar-select option{color:#172033;}
+
+/* Registration pages */
+body.auth-glass .auth-card .cell-muted,html.dark-mode body.auth-glass .auth-card .cell-muted{color:var(--ag-sub) !important;}
+body.auth-glass .auth-card select.form-control option{color:#172033;background:#fff;}
+body.auth-glass .auth-card input[type=file].form-control{color:var(--ag-text) !important;}
+body.auth-glass .auth-card .btn-outline{color:var(--ag-text);border-color:var(--ag-field-border);background:var(--ag-field);}

@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Guardians{% endblock %}
+{% block page_title %}Guardians{% endblock %}
+{% block page_crumb %}Manage parent and guardian contact details{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <h3><i class="fa-solid fa-people-roof"></i>&nbsp; All Guardians <span class="badge badge-blue">{{ guardians|length }}</span></h3>
+    <div class="page-actions"><span class="cell-muted">Details are captured during student registration{% if session.get('user_role')=='admin' %} &middot; use Edit to update them{% endif %}</span></div>
+  </div>
+
+  <div class="toolbar">
+    <div class="search-box">
+      <i class="fa-solid fa-magnifying-glass" style="color:var(--gray-500)"></i>
+      <input type="text" placeholder="Search guardians by name or student..." data-search-for="guardiansTable" oninput="applyFilters('guardiansTable')">
+    </div>
+    <select class="filter-select" data-filter-for="guardiansTable" data-field="relation" onchange="applyFilters('guardiansTable')">
+      <option value="">All Relations</option>
+      <option value="Father">Father</option>
+      <option value="Mother">Mother</option>
+      <option value="Guardian">Guardian</option>
+    </select>
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table" id="guardiansTable">
+      <thead>
+        <tr><th>Guardian</th><th>Relation</th><th>Phone</th><th>Linked Student</th><th>Address</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+        {% for g in guardians %}
+        <tr data-row data-id="{{ g.id }}" data-entity="guardians" data-relation="{{ g.relation }}">
+          <td class="cell-strong">{{ g.name }}</td>
+          <td><span class="badge badge-blue">{{ g.relation }}</span></td>
+          <td>{{ g.phone }}</td>
+          <td>{{ student_name(g.student_id) }}</td>
+          <td class="cell-muted">{{ g.address }}</td>
+          <td>{% if session.get('user_role')=='admin' %}<button type="button" class="btn btn-outline btn-sm" data-testid="guardian-edit-{{ g.id }}" onclick='openEditGuardian({{ {"id":g.id,"name":g.name,"relation":g.relation,"phone":g.phone,"address":g.address}|tojson }})'><i class="fa-solid fa-pen"></i> Edit</button>{% else %}<span class="cell-muted">View only</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+        <tr class="empty-row" style="display:none;"><td colspan="6">No guardians match your search.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if session.get('user_role')=='admin' %}
+<div class="modal-overlay" id="guardianModal">
+  <div class="modal-box">
+    <div class="modal-header"><h3><i class="fa-solid fa-people-roof"></i> Edit guardian</h3><button class="modal-close" type="button" onclick="closeModal('guardianModal')" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>
+    <form id="guardianForm" onsubmit="return saveGuardian(event)">
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="full form-group"><label>Guardian name</label><input class="form-control" name="name" id="gName" required></div>
+          <div class="form-group"><label>Relation</label><select class="form-control" name="relation" id="gRelation"><option>Father</option><option>Mother</option><option>Guardian</option></select></div>
+          <div class="form-group"><label>Phone</label><input class="form-control" name="phone" id="gPhone" required></div>
+          <div class="full form-group"><label>Address</label><input class="form-control" name="address" id="gAddress"></div>
+        </div>
+      </div>
+      <div class="modal-footer"><button class="btn btn-outline" type="button" onclick="closeModal('guardianModal')">Cancel</button><button class="btn btn-primary" type="submit"><i class="fa-solid fa-floppy-disk"></i> Save changes</button></div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}{% if session.get('user_role')=='admin' %}<script>
+var guardianEditId=null;
+function openEditGuardian(g){
+  guardianEditId=g.id;
+  document.getElementById('gName').value=g.name||'';
+  document.getElementById('gRelation').value=g.relation||'Guardian';
+  document.getElementById('gPhone').value=g.phone||'';
+  document.getElementById('gAddress').value=g.address||'';
+  openModal('guardianModal');
+}
+function saveGuardian(e){
+  e.preventDefault();
+  if(!guardianEditId) return false;
+  submitEntityForm('guardians','PUT',document.getElementById('guardianForm'),guardianEditId);
+  return false;
+}
+</script>{% endif %}{% endblock %}

@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Attendance{% endblock %}{% block page_title %}Attendance{% endblock %}{% block page_crumb %}Automatic and manual attendance by course and batch{% endblock %}
+{% block content %}
+{% if student_view %}<section class="attendance-hero student-attendance-summary"><div><span class="eyebrow">MY LEARNING</span><h2>My Attendance</h2><p>Your live class attendance summary.</p></div><div class="attendance-stat"><strong>{{ student_attendance_pct|default(0) }}%</strong><span>Attendance</span></div><div class="attendance-stat"><strong>{{ student_attended|default(0) }}</strong><span>Classes attended</span></div><div class="attendance-stat"><strong>{{ student_absent|default(0) }}</strong><span>Classes absent</span></div><div class="attendance-stat"><strong>{{ student_total_classes|default(0) }}</strong><span>Total classes</span></div></section>{% else %}<section class="attendance-hero"><div><span class="eyebrow">LEARNING ANALYTICS</span><h2>Attendance overview</h2><p>Attendance is recorded automatically from live-session participation. You can also mark it manually per session below.</p></div><div class="attendance-stat"><strong>{{ attendance|length }}</strong><span>Records in view</span></div></section>{% endif %}
+{% if not student_view %}<div class="card attendance-filter-card"><div class="card-header"><h3><i class="fa-solid fa-filter"></i> Filter attendance</h3></div><div class="card-body"><div class="form-grid attendance-filter-grid"><div class="form-group"><label for="attendanceCourse">Select course</label><select id="attendanceCourse" class="form-control"><option value="">Choose a course</option>{% for c in courses %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></div><div class="form-group"><label for="attendanceBatch">Select batch</label><select id="attendanceBatch" class="form-control"><option value="">Choose a batch</option>{% for b in batches %}<option value="{{ b.id }}" data-course="{{ b.course_id }}">{{ b.name }}</option>{% endfor %}</select></div><div class="form-group attendance-filter-action"><label class="attendance-filter-label">&nbsp;</label><button type="button" class="btn btn-primary attendance-filter-button" onclick="filterAttendance()" title="Apply filters" aria-label="Apply course and batch filters"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></button></div></div></div></div>{% endif %}
+{% if not student_view %}<div class="card" id="manualAttCard"><div class="card-header"><h3><i class="fa-solid fa-pen-to-square"></i> Mark attendance manually</h3></div><div class="card-body">
+<div class="form-grid"><div class="form-group full"><label for="manSession">Session (already started)</label><select id="manSession" class="form-control"><option value="">Choose a session</option>{% for m in markable_sessions %}<option value="{{ m.id }}">{{ m.label }}</option>{% endfor %}</select>{% if not markable_sessions %}<small class="cell-muted">No started sessions yet. Manual marking opens once a session has started.</small>{% endif %}</div></div>
+<div id="manBox" hidden><div style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0"><button type="button" class="btn btn-outline btn-sm" id="manAllPresent"><i class="fa-solid fa-check-double"></i> Mark all present</button></div>
+<div class="table-wrap"><table class="data-table att-manual-grid"><thead><tr><th>Student</th><th>Status</th><th>Current</th></tr></thead><tbody id="manRows"></tbody></table></div>
+<div class="form-group" style="margin-top:12px"><label for="manNote">Note (optional)</label><input type="text" id="manNote" class="form-control" maxlength="300" placeholder="e.g. Marked from class register"></div>
+<button type="button" class="btn btn-primary" id="manSave"><i class="fa-solid fa-floppy-disk"></i> Save attendance</button></div></div></div>{% endif %}
+<div class="card" id="attendanceRecords"><div class="card-header"><h3><i class="fa-solid fa-table-list"></i> Attendance records</h3><span class="badge badge-blue" id="attendanceCount">{{ attendance|length }}</span></div><div class="table-wrap"><table class="data-table" id="attendanceTable"><thead><tr>{% if not student_view %}<th>Student</th>{% endif %}<th>Course</th><th>Batch</th><th>Date</th><th>Attendance</th>{% if not student_view %}<th>Source</th>{% endif %}</tr></thead><tbody>
+{% for a in attendance %}<tr data-att-row data-batch="{{ a.batch_id }}" data-course="{{ a._course_id }}"><td class="student-col" {% if student_view %}style="display:none"{% endif %}>{{ student_name(a.student_id) }}</td><td>{{ a._course_name }}</td><td>{{ a._batch_name }}</td><td>{{ a.date }}</td><td>{% if student_view %}<span class="badge {{ 'badge-green' if a.status in ['Present','Late'] else 'badge-red' if a.status == 'Absent' else 'badge-gray' }}">{{ a.status or 'Recorded' }}</span>{% else %}{% set pct=attendance_percentage(a.student_id) %}<div class="progress-wrap"><div class="progress-track"><div class="progress-fill" style="width:{{ pct }}%"></div></div><span>{{ pct }}%</span></div><small class="cell-muted">75% attendance threshold</small>{% endif %}</td>{% if not student_view %}{% set src = a.source or ('auto' if a.auto_tracked else 'manual') %}<td><span class="badge {{ 'badge-blue' if src == 'manual' else 'badge-gray' }}" title="{{ ('Marked by ' ~ a.marked_by ~ ' ' ~ a.marked_at) if src == 'manual' and a.marked_by else '' }}">{{ 'Manual' if src == 'manual' else 'Auto' }}</span> <small class="cell-muted">{{ a.status }}</small></td>{% endif %}</tr>
+{% else %}<tr><td colspan="6" class="empty-state">No attendance records available yet. Join scheduled live sessions to create automatic attendance records.</td></tr>{% endfor %}</tbody></table></div><div id="attendanceEmpty" class="empty-state" hidden>No records match the selected course and batch.</div></div>
+{% endblock %}
+{% block scripts %}{% if not student_view %}<script>
+(function(){
+  const sel=document.getElementById('manSession'); if(!sel)return;
+  const box=document.getElementById('manBox'), rows=document.getElementById('manRows');
+  const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const j=async r=>{try{return await r.json();}catch(e){return {error:'Server error ('+r.status+').'};}};
+  sel.addEventListener('change',async function(){
+    box.hidden=true; rows.innerHTML=''; if(!sel.value)return;
+    const r=await fetch('/api/attendance/session/'+sel.value), d=await j(r);
+    if(!r.ok){showToast(d.error||'Could not load students','error');return;}
+    if(!d.students.length){showToast('No students are enrolled in this batch.','error');return;}
+    d.students.forEach(s=>{const st=s.status||'Absent';
+      rows.insertAdjacentHTML('beforeend','<tr data-sid="'+s.student_id+'"><td>'+esc(s.name)+'</td><td><div class="att-radio">'+['Present','Absent','Late'].map(v=>'<label><input type="radio" name="st'+s.student_id+'" value="'+v+'"'+(st===v?' checked':'')+'> '+v+'</label>').join('')+'</div></td><td>'+(s.status?'<span class="badge badge-gray">'+esc(s.status)+' · '+(s.source==='manual'?'Manual':'Auto')+'</span>':'<span class="cell-muted">Not recorded</span>')+'</td></tr>');});
+    box.hidden=false;
+  });
+  document.getElementById('manAllPresent').addEventListener('click',()=>rows.querySelectorAll('input[value="Present"]').forEach(i=>i.checked=true));
+  document.getElementById('manSave').addEventListener('click',async function(){
+    const records=[...rows.querySelectorAll('tr')].map(tr=>({student_id:Number(tr.dataset.sid),status:(tr.querySelector('input:checked')||{}).value||'Absent'}));
+    this.disabled=true;
+    try{const r=await fetch('/api/attendance/mark',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:Number(sel.value),records:records,note:document.getElementById('manNote').value})}), d=await j(r);
+      if(!r.ok){showToast(d.error||'Could not save attendance','error');}else{showToast(d.message,'success');setTimeout(()=>location.reload(),700);}
+    }catch(e){showToast('Network error. Please try again.','error');}
+    this.disabled=false;
+  });
+})();
+</script><style>
+.attendance-filter-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:end;gap:14px}
+.attendance-filter-action{margin-bottom:0;display:flex;flex-direction:column;justify-content:flex-end}
+.attendance-filter-label{visibility:hidden}
+.attendance-filter-button{width:44px;height:42px;padding:0;font-size:16px}
+@media(max-width:600px){.attendance-filter-grid{grid-template-columns:1fr 1fr auto;gap:8px}.attendance-filter-button{width:42px}}
+@media(max-width:420px){.attendance-filter-grid{grid-template-columns:1fr}.attendance-filter-action{align-items:flex-start}.attendance-filter-label{display:none}}
+</style><script>
+const attendanceCourseSelect=document.getElementById('attendanceCourse');
+const attendanceBatchSelect=document.getElementById('attendanceBatch');
+// Keep the original options so the batch dropdown can be rebuilt whenever the course changes.
+const allAttendanceBatchOptions=Array.from(attendanceBatchSelect.options).slice(1).map(option=>({
+  value:option.value, text:option.textContent, course:String(option.dataset.course||'')
+}));
+function updateAttendanceBatches(resetSelection=true){
+  const course=String(attendanceCourseSelect.value||'');
+  const previous=String(attendanceBatchSelect.value||'');
+  attendanceBatchSelect.replaceChildren(new Option('Choose a batch',''));
+  allAttendanceBatchOptions.filter(batch=>!course||batch.course===course).forEach(batch=>{
+    attendanceBatchSelect.add(new Option(batch.text,batch.value));
+    attendanceBatchSelect.options[attendanceBatchSelect.options.length-1].dataset.course=batch.course;
+  });
+  if(!resetSelection && previous && Array.from(attendanceBatchSelect.options).some(option=>option.value===previous)){
+    attendanceBatchSelect.value=previous;
+  } else {
+    attendanceBatchSelect.value='';
+  }
+}
+attendanceCourseSelect.addEventListener('change',()=>{
+  updateAttendanceBatches(true);
+  // Clear stale results until the common search button is clicked again.
+});
+function filterAttendance(){
+  const course=String(attendanceCourseSelect.value||'');
+  const chosenBatch=String(attendanceBatchSelect.value||'');
+  let count=0;
+  document.querySelectorAll('[data-att-row]').forEach(row=>{
+    const courseMatch=!course||String(row.dataset.course||'')===course;
+    const batchMatch=!chosenBatch||String(row.dataset.batch||'')===chosenBatch;
+    const show=courseMatch&&batchMatch;
+    row.hidden=!show;
+    if(show)count++;
+  });
+  document.getElementById('attendanceCount').textContent=count;
+  document.getElementById('attendanceEmpty').hidden=count!==0;
+}
+// Initialize so a selected course (if restored by the browser) limits the batch list.
+updateAttendanceBatches(false);
+</script>{% endif %}{% endblock %}

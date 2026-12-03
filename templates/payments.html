@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Payments{% endblock %}
+{% block page_title %}Payments{% endblock %}
+{% block page_crumb %}Track successful student payments{% endblock %}
+
+{% block content %}
+
+<div class="stat-grid">
+  <div class="stat-card">
+    <div class="stat-top"><div class="stat-icon" style="background:var(--green-600);"><i class="fa-solid fa-circle-check"></i></div></div>
+    <div class="stat-value">₹{{ '{:,}'.format(total_paid) }}</div>
+    <div class="stat-label">Total Payment</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h3><i class="fa-solid fa-wallet"></i>&nbsp; All Payments <span class="badge badge-blue">{{ payments|length }}</span></h3>
+    {% if session.get('user_role') == 'admin' %}<button type="button" class="btn btn-primary" onclick="openModal('recordPaymentModal')"><i class="fa-solid fa-plus"></i> Record Student Payment</button>{% endif %}
+  </div>
+
+  <div class="toolbar">
+    <div class="search-box">
+      <i class="fa-solid fa-magnifying-glass" style="color:var(--gray-500)"></i>
+      <input type="text" placeholder="Search by invoice or student..." data-search-for="paymentsTable" oninput="applyFilters('paymentsTable')">
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table" id="paymentsTable">
+      <thead>
+        <tr><th>Invoice</th><th>Student</th><th>Amount</th><th>Date</th></tr>
+      </thead>
+      <tbody>
+        {% for p in payments %}
+        <tr data-row data-id="{{ p.id }}" data-entity="payments">
+          <td class="cell-strong">{{ p.invoice_no }}</td>
+          <td>{{ student_name(p.student_id) }}</td>
+          <td>₹{{ '{:,}'.format(p.amount) }}{% if p.razorpay_payment_id %}<div class="cell-muted" style="font-size:11px;">{{ p.razorpay_payment_id }}</div>{% endif %}</td>
+          <td>{{ p.date }}</td>
+        </tr>
+        {% endfor %}
+        <tr class="empty-row" style="display:none;"><td colspan="4">No payments match your search.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if session.get('user_role') == 'admin' %}
+<div class="modal-overlay" id="recordPaymentModal">
+  <div class="modal-box">
+    <div class="modal-header"><h3><i class="fa-solid fa-wallet"></i> Record Student Payment</h3><button class="modal-close" type="button" onclick="closeModal('recordPaymentModal')" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>
+    <form method="post" action="{{ url_for('record_student_payment') }}">
+      <div class="modal-body"><div class="form-grid">
+        <div class="full form-group"><label>Student</label><select class="form-control" name="student_id" required><option value="">Select student</option>{% for st in students %}<option value="{{ st.id }}">{{ st.name }} — {{ st.email }}</option>{% endfor %}</select></div>
+        <div class="form-group"><label>Amount (₹)</label><input class="form-control" type="number" name="amount" min="1" max="100000000" step="1" required placeholder="Enter amount"></div>
+        <div class="form-group"><label>Payment date</label><input class="form-control" type="date" name="date" value="{{ today_date }}" max="{{ today_date }}" required></div>
+        <div class="full form-group"><label>Payment method</label><select class="form-control" name="method" required><option value="">Select method</option><option>Cash</option><option>UPI</option><option>Card</option><option>Bank Transfer</option><option>Cheque</option><option>Other</option></select></div>
+        <div class="full form-help">This records an offline payment as Paid and creates an invoice reference. Online gateway payments continue to sync automatically.</div>
+      </div></div>
+      <div class="modal-footer"><button type="button" class="btn btn-outline" onclick="closeModal('recordPaymentModal')">Cancel</button><button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save Payment</button></div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+

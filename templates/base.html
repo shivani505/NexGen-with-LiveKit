@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}Dashboard{% endblock %} | {{ institution_name }}</title>
+<link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon/favicon.ico') }}?v=nexgen2">
+<link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='favicon/favicon-32x32.png') }}?v=nexgen2">
+<link rel="icon" type="image/png" sizes="16x16" href="{{ url_for('static', filename='favicon/favicon-16x16.png') }}?v=nexgen2">
+<link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='favicon/apple-touch-icon.png') }}?v=nexgen2">
+<meta name="eb-tab" content="{{ tab_id }}">
+<script src="{{ url_for('static', filename='js/tab_session.js') }}"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/updates.css') }}">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+<div id="ngLoader" class="ng-loader notranslate" translate="no" role="status" aria-label="Loading NexGen">
+  <div class="ng-loader-inner">
+    <div class="ng-loader-mark"><img src="{{ url_for('static', filename='images/nexgen-mark.png') }}" alt="NexGen logo"></div>
+    <div class="ng-loader-name">NexGen</div>
+    <div class="ng-loader-motto">Knowledge Beyond Limits</div>
+    <div class="ng-loader-bar"><span></span></div>
+  </div>
+</div>
+<script>(function(){var l=document.getElementById('ngLoader');function hide(){if(l&&!l.classList.contains('is-hidden')){l.classList.add('is-hidden');setTimeout(function(){l.style.display='none';},600);}}window.addEventListener('load',function(){setTimeout(hide,350);});window.addEventListener('pageshow',function(e){if(e.persisted){hide();}});setTimeout(hide,4000);})();</script>
+
+
+<div class="app-shell">
+
+  <!-- SIDEBAR (floating icon rail) -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand" title="{{ institution_name }}">
+      {% set can_edit_logo = session.get('user_role') == 'admin' %}
+      {% if can_edit_logo %}<button type="button" id="instLogoBtn" data-inst-logo-slot title="Change institute logo" aria-label="Change institute logo" class="logo-badge brand-mark inst-mark inst-logo-btn" data-testid="sidebar-institute-logo">{% else %}<div class="logo-badge brand-mark inst-mark" data-inst-logo-slot data-testid="sidebar-institute-logo">{% endif %}
+        <img class="inst-logo-img" {% if institution_logo %}src="{{ institution_logo }}"{% else %}hidden{% endif %} alt="{{ institution_name }} logo" data-testid="sidebar-institute-logo-img" onerror="this.hidden=true;this.removeAttribute('src');this.nextElementSibling.hidden=false;">
+        <i class="fa-solid fa-building-columns inst-fallback" {% if institution_logo %}hidden{% endif %}></i>
+        {% if can_edit_logo %}<span class="inst-cam" aria-hidden="true"><i class="fa-solid fa-camera"></i></span>{% endif %}
+      {% if can_edit_logo %}</button>{% else %}</div>{% endif %}
+      <div class="brand-text notranslate" translate="no"><strong class="brand-name inst-name" data-testid="sidebar-institute-name">{{ institution_name }}</strong></div>
+    </div>
+    <nav class="sidebar-nav">
+      <a href="{{ url_for('home') }}" title="Home" data-testid="nav-home" class="{{ 'active' if request.endpoint in ['home','dashboard'] }}"><span class="ic"><i class="fa-solid fa-house"></i></span><span class="lbl">Home</span></a>
+      <a href="{{ url_for('quick_access') }}" title="Workspace" class="{{ 'active' if request.endpoint=='quick_access' }}"><span class="ic"><i class="fa-solid fa-bolt"></i></span><span class="lbl">Workspace</span></a>
+      {% if session.get('user_role') == 'student' %}
+      <div class="nav-section-title">My Learning</div>
+      <a href="{{ url_for('courses_page') }}" title="My Courses" class="{{ 'active' if request.endpoint=='courses_page' }}"><span class="ic"><i class="fa-solid fa-book-open"></i></span><span class="lbl">My Courses</span></a>
+      {% elif session.get('user_role') == 'trainer' %}
+      <div class="nav-section-title">My Assigned Data</div>
+      <a href="{{ url_for('courses_page') }}" title="My Courses" class="{{ 'active' if request.endpoint=='courses_page' }}"><span class="ic"><i class="fa-solid fa-book-open"></i></span><span class="lbl">My Courses</span></a>
+      <a href="{{ url_for('students_page') }}" title="My Students" class="{{ 'active' if request.endpoint=='students_page' }}"><span class="ic"><i class="fa-solid fa-user-graduate"></i></span><span class="lbl">My Students</span></a>
+      {% endif %}
+
+      <div class="nav-section-title">Learning</div>
+      <a href="{{ url_for('attendance_page') }}" title="Attendance" class="{{ 'active' if request.endpoint=='attendance_page' }}"><span class="ic"><i class="fa-solid fa-clipboard-check"></i></span><span class="lbl">Attendance</span></a>
+      {% if session.get('user_role') == 'student' %}<a href="{{ url_for('my_learning') }}" title="My Learning" class="{{ 'active' if request.endpoint=='my_learning' }}"><span class="ic"><i class="fa-solid fa-book-open-reader"></i></span><span class="lbl">My Learning</span></a>{% endif %}
+      <a href="{{ url_for('certificates_page') }}" title="Certificates" class="{{ 'active' if request.endpoint=='certificates_page' }}"><span class="ic"><i class="fa-solid fa-certificate"></i></span><span class="lbl">Certificates</span></a>
+
+      {% if session.get('user_role') == 'admin' %}
+      <a href="{{ url_for('payments_page') }}" title="Payments" class="{{ 'active' if request.endpoint=='payments_page' }}"><span class="ic"><i class="fa-solid fa-wallet"></i></span><span class="lbl">Payments</span></a>
+      {% endif %}
+      {% if session.get('user_role') in ['admin','trainer'] %}
+      <a href="{{ url_for('salaries_page') }}" title="Trainer Payments" class="{{ 'active' if request.endpoint=='salaries_page' }}"><span class="ic"><i class="fa-solid fa-money-check-dollar"></i></span><span class="lbl">Trainer Payments</span></a>
+      {% endif %}
+
+      <div class="nav-section-title">Sessions &amp; Community</div>
+      <a href="{{ url_for('sessions_page') }}" title="Live Sessions" class="{{ 'active' if request.endpoint=='sessions_page' }}"><span class="ic"><i class="fa-solid fa-video-camera"></i></span><span class="lbl">Live Sessions</span></a>
+      <a href="{{ url_for('recordings_page') }}" title="Live Recordings" class="{{ 'active' if request.endpoint=='recordings_page' }}"><span class="ic"><i class="fa-solid fa-video"></i></span><span class="lbl">Recordings</span></a>
+      <a href="{{ url_for('discussion_forum') }}" title="Discussion Forum" class="{{ 'active' if request.endpoint=='discussion_forum' }}"><span class="ic"><i class="fa-solid fa-comments"></i></span><span class="lbl">Discussions</span></a>
+      {% if session.get('user_role') == 'admin' %}
+      <a href="{{ url_for('guardians_page') }}" title="Parents / Guardian Details" class="{{ 'active' if request.endpoint=='guardians_page' }}"><span class="ic"><i class="fa-solid fa-people-roof"></i></span><span class="lbl">Guardians</span></a>
+      {% endif %}
+    </nav>
+  </aside>
+
+  <div class="overlay-backdrop" id="overlayBackdrop" onclick="closeSidebar()"></div>
+
+  <!-- MAIN -->
+  <div class="main-wrap">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="sidebar-toggle" onclick="toggleSidebar()"><i class="fa-solid fa-bars"></i></button>
+        <button class="global-back" type="button" onclick="goBackSafely()" aria-label="Go back" title="Go back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></button>
+        <div class="page-title">
+          {% block page_title %}Dashboard{% endblock %}
+          <span class="crumb">{% block page_crumb %}Overview of your institute{% endblock %}</span>
+        </div>
+      </div>
+      <div class="topbar-right"><div class="topbar-tools"><select id="languageSelect" class="topbar-select" title="Language"><option value="en">English</option>
+<option value="ta">தமிழ்</option><option value="hi">हिन्दी</option><option value="te">తెలుగు</option><option value="ml">മലയാളം</option><option value="kn">ಕನ್ನಡ</option><option value="bn">বাংলা</option><option value="mr">मराठी</option><option value="gu">ગુજરાતી</option><option value="pa">ਪੰਜਾਬੀ</option><option value="or">ଓଡ଼ିଆ</option><option value="as">অসমীয়া</option><option value="ur">اردو</option>
+<option value="ne">नेपाली</option><option value="si">සිංහල</option><option value="th">ไทย</option><option value="vi">Tiếng Việt</option><option value="id">Bahasa Indonesia</option><option value="ms">Bahasa Melayu (Malaysia)</option><option value="fil">Filipino</option>
+<option value="zh-CN">简体中文</option><option value="zh-TW">繁體中文</option><option value="ja">日本語</option><option value="ko">한국어</option>
+<option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="it">Italiano</option><option value="pt">Português</option><option value="nl">Nederlands</option><option value="ru">Русский</option><option value="uk">Українська</option><option value="pl">Polski</option><option value="tr">Türkçe</option><option value="ar">العربية</option><option value="fa">فارسی</option><option value="he">עברית</option></select><button class="theme-toggle" id="reminderToggle" type="button" title="Enable reminder notifications" aria-label="Enable reminder notifications"><i class="fa-regular fa-bell"></i></button><button class="theme-toggle" id="themeToggle" type="button" title="Toggle theme"><i class="fa-solid fa-moon"></i></button></div>
+        <div class="topbar-search">
+          <i class="fa-solid fa-magnifying-glass" style="color:var(--gray-500)"></i>
+          <input id="globalQuickSearch" type="search" placeholder="Search students, courses, batches..." autocomplete="off" aria-label="Search students, courses, batches and trainers"><div id="globalSearchResults" class="global-search-results" hidden></div>
+        </div>
+        <div class="topbar-user" onclick="toggleUserMenu(event)" data-testid="topbar-user">
+          {% set user_initial = (session.get('user_name') or 'A')[0]|upper %}
+          <div class="avatar inst-avatar" data-inst-logo-slot data-testid="topbar-avatar">
+            <img class="inst-logo-img" {% if institution_logo %}src="{{ institution_logo }}"{% else %}hidden{% endif %} alt="{{ institution_name }} logo" onerror="this.hidden=true;this.removeAttribute('src');this.nextElementSibling.hidden=false;">
+            <span class="inst-fallback" {% if institution_logo %}hidden{% endif %}>{{ user_initial }}</span>
+          </div>
+          <div class="u-meta">
+            <strong class="notranslate" translate="no">{{ session.get('user_name','Admin') }}</strong>
+            <span>{{ {'admin':'Admin','trainer':'Trainer','student':'Student'}.get(session.get('user_role'),'User') }}</span>
+            </div>
+          <i class="fa-solid fa-chevron-down" style="font-size:11px;color:var(--gray-500)"></i>
+          <div class="user-dropdown" id="userDropdown" data-testid="user-dropdown">
+            <div class="ud-head" onclick="event.stopPropagation()">
+              <div class="ud-logo" data-inst-logo-slot>
+                <img class="inst-logo-img" {% if institution_logo %}src="{{ institution_logo }}"{% else %}hidden{% endif %} alt="" onerror="this.hidden=true;this.removeAttribute('src');this.nextElementSibling.hidden=false;">
+                <i class="fa-solid fa-building-columns inst-fallback" {% if institution_logo %}hidden{% endif %}></i>
+              </div>
+              <div class="ud-meta"><strong class="notranslate" translate="no" data-testid="user-menu-institute-name">{{ institution_name }}</strong><span class="notranslate" translate="no">{{ session.get('user_name','') }}</span></div>
+            </div>
+            {% if institution_code %}
+            <div class="ud-code" onclick="event.stopPropagation()">
+              <div><small>Institute code</small><b class="notranslate" translate="no" id="instCodeValue" data-testid="institute-code-value">{{ institution_code }}</b></div>
+              <button type="button" class="ud-copy" id="instCodeCopy" title="Copy institute code" aria-label="Copy institute code" data-testid="institute-code-copy"><i class="fa-regular fa-copy"></i></button>
+            </div>
+            {% endif %}
+            <a href="{{ url_for('home') }}" data-testid="user-menu-home"><i class="fa-solid fa-house"></i> Home</a>
+            <a href="{{ url_for('logout') }}" data-testid="user-menu-logout"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="flash-stack">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% for category, message in messages %}
+            <div class="flash-msg {{ 'error' if category=='error' else 'success' }} flash-toast-trigger"
+                 data-toast="1" data-type="{{ category }}" data-message="{{ message }}" style="display:none;"></div>
+          {% endfor %}
+        {% endwith %}
+      </div>
+
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="page-footer"><span class="notranslate" translate="no">{{ institution_name }}</span></footer>
+  </div>
+</div>
+
+<!-- TOAST STACK -->
+<div class="toast-stack" id="toastStack"></div>
+<script>
+(function(){
+  var btn=document.getElementById('instCodeCopy'), val=document.getElementById('instCodeValue');
+  if(!btn||!val){ return; }
+  function done(){ btn.innerHTML='<i class="fa-solid fa-check"></i>'; btn.classList.add('copied'); if(typeof window.showToast==='function'){ window.showToast('Institute code copied.','success'); } setTimeout(function(){ btn.innerHTML='<i class="fa-regular fa-copy"></i>'; btn.classList.remove('copied'); },1600); }
+  btn.addEventListener('click',function(e){
+    e.stopPropagation();
+    var code=val.textContent.trim();
+    if(navigator.clipboard&&window.isSecureContext){ navigator.clipboard.writeText(code).then(done).catch(fallback); } else { fallback(); }
+    function fallback(){ var t=document.createElement('textarea'); t.value=code; t.style.position='fixed'; t.style.opacity='0'; document.body.appendChild(t); t.select(); try{ document.execCommand('copy'); done(); }catch(err){} document.body.removeChild(t); }
+  });
+})();
+</script>
+
+{% if session.get('user_role') == 'admin' %}
+<!-- INSTITUTE LOGO (WhatsApp-style profile picture) -->
+<div class="inst-logo-modal" id="instLogoModal" hidden role="dialog" aria-modal="true" aria-labelledby="instLogoTitle" data-testid="institute-logo-modal">
+  <div class="ilm-card">
+    <div class="ilm-head"><h3 id="instLogoTitle">Institute logo</h3><button type="button" class="ilm-close" data-ilm-close aria-label="Close" data-testid="institute-logo-close"><i class="fa-solid fa-xmark"></i></button></div>
+    <label class="ilm-preview" for="instLogoInput" title="Choose a new logo" data-testid="institute-logo-preview">
+      <img id="ilmImg" alt="Institute logo preview" hidden data-testid="institute-logo-preview-img">
+      <i class="fa-solid fa-building-columns" id="ilmIcon"></i>
+      <span class="ilm-overlay"><i class="fa-solid fa-camera"></i><small>Change logo</small></span>
+    </label>
+    <strong class="ilm-name notranslate" translate="no">{{ institution_name }}</strong>
+    <p class="ilm-hint" id="ilmHint" data-testid="institute-logo-hint">PNG, JPG or SVG up to 5 MB. It is also printed on certificates.</p>
+    <input type="file" id="instLogoInput" accept=".png,.jpg,.jpeg,.svg,image/png,image/jpeg,image/svg+xml" hidden data-testid="institute-logo-input">
+    <div class="ilm-actions">
+      <button type="button" class="btn btn-outline" id="ilmRemove" data-testid="institute-logo-remove"><i class="fa-solid fa-trash-can"></i> Remove</button>
+      <button type="button" class="btn btn-outline" id="ilmPick" data-testid="institute-logo-pick"><i class="fa-solid fa-image"></i> Choose from device</button>
+      <button type="button" class="btn btn-primary" id="ilmSave" hidden data-testid="institute-logo-save"><i class="fa-solid fa-check"></i> Save</button>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  var btn=document.getElementById('instLogoBtn'), modal=document.getElementById('instLogoModal');
+  if(!btn||!modal){ return; }
+  var input=document.getElementById('instLogoInput'), img=document.getElementById('ilmImg'), icon=document.getElementById('ilmIcon');
+  var save=document.getElementById('ilmSave'), remove=document.getElementById('ilmRemove'), pick=document.getElementById('ilmPick'), hint=document.getElementById('ilmHint');
+  var HINT=hint.textContent, file=null, UPLOAD={{ url_for('institution_logo_update')|tojson }}, REMOVE={{ url_for('institution_logo_remove')|tojson }};
+  function sideImg(){ return btn.querySelector('.inst-logo-img'); }
+  function current(){ var s=sideImg(); return (s && !s.hidden && s.getAttribute('src')) || ''; }
+  function preview(src){ img.hidden=!src; icon.hidden=!!src; if(src){ img.src=src; } else { img.removeAttribute('src'); } }
+  function setSidebar(src){
+    document.querySelectorAll('[data-inst-logo-slot]').forEach(function(slot){
+      var s=slot.querySelector('.inst-logo-img'), i=slot.querySelector('.inst-fallback'); if(!s||!i){ return; }
+      if(src){ s.src=src; s.hidden=false; i.hidden=true; } else { s.removeAttribute('src'); s.hidden=true; i.hidden=false; }
+    });
+  }
+  function say(msg,isErr){ hint.textContent=msg; hint.classList.toggle('err',!!isErr); }
+  function reset(){ file=null; input.value=''; save.hidden=true; say(HINT); var c=current(); preview(c); remove.hidden=!c; }
+  function openM(){ reset(); modal.hidden=false; }
+  function closeM(){ modal.hidden=true; reset(); }
+  function toast(msg,type){ if(typeof window.showToast==='function'){ window.showToast(msg,type); } }
+  function send(url,body,el){
+    el.disabled=true;
+    return fetch(url,{method:'POST',body:body,credentials:'same-origin'})
+      .then(function(r){ return r.json().catch(function(){ return {error:'Something went wrong. Please try again.'}; }).then(function(d){ if(!r.ok||d.error){ throw new Error(d.error||'Something went wrong.'); } return d; }); })
+      .finally(function(){ el.disabled=false; });
+  }
+  btn.addEventListener('click',openM);
+  pick.addEventListener('click',function(){ input.click(); });
+  modal.addEventListener('click',function(e){ if(e.target===modal||e.target.closest('[data-ilm-close]')){ closeM(); } });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&!modal.hidden){ closeM(); } });
+  input.addEventListener('change',function(){
+    var f=input.files&&input.files[0]; if(!f){ return; }
+    if(!/\.(png|jpe?g|svg)$/i.test(f.name)){ input.value=''; say('Please choose a PNG, JPG or SVG image.',true); return; }
+    if(f.size>5*1024*1024){ input.value=''; say('The image must be 5 MB or smaller.',true); return; }
+    file=f; preview(URL.createObjectURL(f)); save.hidden=false; say('Looks good? Click Save to set it as your institute logo.');
+  });
+  save.addEventListener('click',function(){
+    if(!file){ return; }
+    var fd=new FormData(); fd.append('logo',file);
+    send(UPLOAD,fd,save).then(function(d){ setSidebar(d.url); closeM(); toast('Institute logo updated.','success'); })
+      .catch(function(err){ say(err.message,true); });
+  });
+  remove.addEventListener('click',function(){
+    if(!confirm('Remove the institute logo?')){ return; }
+    send(REMOVE,new FormData(),remove).then(function(){ setSidebar(''); closeM(); toast('Institute logo removed.','success'); })
+      .catch(function(err){ say(err.message,true); });
+  });
+})();
+</script>
+{% endif %}
+
+<!-- SHARED DELETE CONFIRM MODAL -->
+<div class="modal-overlay" id="deleteModal">
+  <div class="modal-box confirm-box">
+    <div class="modal-body">
+      <div class="confirm-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+      <h3 style="margin:0 0 8px;color:var(--navy-900);">Delete this record?</h3>
+      <p style="color:var(--gray-500);font-size:13.5px;">
+        Are you sure you want to delete <strong id="deleteItemLabel">this item</strong>? This action cannot be undone.
+      </p>
+    </div>
+    <div class="modal-footer" style="justify-content:center;">
+      <button class="btn btn-outline" onclick="closeModal('deleteModal')">Cancel</button>
+      <button class="btn btn-danger" id="confirmDeleteBtn" onclick="executeDelete()"><i class="fa-solid fa-trash"></i> Delete</button>
+    </div>
+  </div>
+</div>
+
+<script>
+function goBackSafely(){
+  try { if (document.referrer && new URL(document.referrer).origin === location.origin && history.length > 1) { history.back(); return; } } catch(e) {}
+  location.href = {{ url_for('dashboard')|tojson }};
+}
+</script>
+<script>
+(function(){
+  const toggle = document.getElementById('reminderToggle');
+  const stack = document.getElementById('toastStack');
+  const seenKey = 'nexgen-reminders-seen-' + new Date().toISOString().slice(0,10);
+  let seen = new Set();
+  try { seen = new Set(JSON.parse(localStorage.getItem(seenKey) || '[]')); } catch(e) {}
+  function showReminder(item){
+    if (seen.has(item.id)) return;
+    seen.add(item.id);
+    try { localStorage.setItem(seenKey, JSON.stringify(Array.from(seen))); } catch(e) {}
+    if ('Notification' in window && Notification.permission === 'granted') {
+      try { const n = new Notification(item.title, {body:item.message, icon:'/static/favicon/favicon-192x192.png', tag:item.id}); n.onclick = function(){ window.focus(); if(item.type==='class') location.href={{ url_for('sessions_page')|tojson }}; else location.href={{ url_for('my_learning')|tojson }}; n.close(); }; } catch(e) {}
+    }
+    if(stack){
+      const toast=document.createElement('div'); toast.className='toast'; toast.setAttribute('role','status');
+      toast.style.cssText='padding:12px 16px;margin:8px 0;border-radius:10px;background:var(--surface,#fff);color:var(--text,#172033);border:1px solid var(--border,#dbe3ef);box-shadow:0 6px 20px #0002;max-width:360px;';
+      const title=document.createElement('strong'); title.textContent=item.title;
+      const body=document.createElement('div'); body.textContent=item.message; body.style.marginTop='4px'; body.style.fontSize='13px';
+      toast.append(title,body); stack.appendChild(toast); window.setTimeout(()=>toast.remove(),9000);
+    }
+  }
+  async function checkReminders(){
+    try { const response=await fetch({{ url_for('reminder_feed')|tojson }},{headers:{'Accept':'application/json'},cache:'no-store'}); if(!response.ok) return; const data=await response.json(); (data.reminders||[]).forEach(showReminder); }
+    catch(e) { /* Reminder polling should never interrupt normal navigation. */ }
+  }
+  if(toggle){
+    if('Notification' in window && Notification.permission==='granted') toggle.innerHTML='<i class="fa-solid fa-bell"></i>';
+    toggle.addEventListener('click', async function(){
+      if(!('Notification' in window)){ alert('Browser notifications are not supported here. In-app reminders will still appear while NexGen is open.'); return; }
+      try { const permission=await Notification.requestPermission(); if(permission==='granted'){toggle.innerHTML='<i class="fa-solid fa-bell"></i>'; toggle.title='Reminder notifications enabled'; checkReminders();} else {alert('Notifications are blocked. You can enable them in your browser site settings.');} }
+      catch(e){ alert('Could not enable browser notifications. In-app reminders will still appear while NexGen is open.'); }
+    });
+  }
+  checkReminders(); window.setInterval(checkReminders,60000);
+})();
+</script>
+<script src="{{ url_for('static', filename='js/script.js') }}"></script>
+<script>
+(function(){const input=document.getElementById('globalQuickSearch'),box=document.getElementById('globalSearchResults');if(!input||!box)return;let timer=null,pendingEnter=false;function search(){clearTimeout(timer);const q=input.value.trim();if(q.length<2){box.hidden=true;box.innerHTML='';return;}timer=setTimeout(async()=>{try{const r=await fetch('/api/global-search?q='+encodeURIComponent(q),{headers:{'Accept':'application/json'}});if(!r.ok)throw new Error('Search unavailable');const items=await r.json();box.innerHTML='';if(!items.length){const empty=document.createElement('div');empty.className='global-search-empty';empty.textContent='No matching records found';box.appendChild(empty);}else items.forEach(item=>{const a=document.createElement('a');a.href=item.url+'?search='+encodeURIComponent(q);a.className='global-search-result';const label=document.createElement('span');label.textContent=item.label;const type=document.createElement('small');type.textContent=item.type;a.append(label,type);box.appendChild(a);});box.hidden=false;if(pendingEnter){pendingEnter=false;const first=box.querySelector('a');if(first)window.location.href=first.href;}}catch(e){pendingEnter=false;box.innerHTML='';const msg=document.createElement('div');msg.className='global-search-empty';msg.textContent='Search is temporarily unavailable';box.appendChild(msg);box.hidden=false;}},180);}input.addEventListener('input',search);input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const first=!box.hidden?box.querySelector('a'):null;if(first){window.location.href=first.href;}else{pendingEnter=true;search();}}});document.addEventListener('click',e=>{if(!e.target.closest('.topbar-search'))box.hidden=true;});input.addEventListener('focus',()=>{if(box.childElementCount)box.hidden=false;});})();
+document.addEventListener('DOMContentLoaded',function(){const q=new URLSearchParams(location.search).get('search');if(!q)return;const globalInput=document.getElementById('globalQuickSearch');if(globalInput)globalInput.value=q;const local=document.querySelector('[data-search-for]');if(local){local.value=q;const tableId=local.getAttribute('data-search-for');if(typeof applyFilters==='function')applyFilters(tableId);}const courseSearch=document.getElementById('courseCardSearch');if(courseSearch)courseSearch.value=q;const courseCards=document.querySelectorAll('[data-course-card]');let visibleCards=0;courseCards.forEach(card=>{const match=card.innerText.toLowerCase().includes(q.toLowerCase());card.style.display=match?'':'none';if(match)visibleCards++;});const courseEmpty=document.getElementById('courseCardEmpty');if(courseEmpty)courseEmpty.style.display=visibleCards?'none':'';});
+</script><style>.topbar-search{position:relative}.global-search-results{position:absolute;top:calc(100% + 8px);right:0;width:min(360px,85vw);max-height:340px;overflow:auto;background:var(--surface,#fff);border:1px solid var(--border,#dbe3ef);border-radius:12px;box-shadow:0 12px 30px rgba(15,23,42,.18);z-index:9999}.global-search-result{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 13px;text-decoration:none;color:var(--text-primary,#172033);border-bottom:1px solid var(--border,#e5e7eb)}.global-search-result:hover{background:var(--blue-50,#eff6ff)}.global-search-result small{color:var(--text-muted,#64748b);text-transform:capitalize}.global-search-empty{padding:13px;color:var(--text-muted,#64748b);font-size:13px}</style><style>.notranslate,[translate="no"]{ -webkit-user-select:text; }</style><meta name="google" content="notranslate"><div id="google_translate_element" style="display:none"></div><script>function googleTranslateElementInit(){new google.translate.TranslateElement({pageLanguage:'en',autoDisplay:false,multilanguagePage:true},'google_translate_element');}</script><script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
+<div class="modal-overlay" id="announcementDetailModal" data-testid="announcement-detail-modal">
+  <div class="modal-box" style="max-width:640px">
+    <div class="modal-header"><h3 id="annDetailTitle" data-testid="announcement-detail-title">Announcement</h3><button class="modal-close" type="button" data-testid="announcement-detail-close" onclick="closeModal('announcementDetailModal')" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="modal-body"><div class="ann-detail-meta" id="annDetailMeta"></div><div class="ann-detail-msg" id="annDetailMessage" data-testid="announcement-detail-message"></div></div>
+    <div class="modal-footer"><a class="btn btn-primary" id="annDetailLink" data-testid="announcement-detail-link" target="_blank" rel="noopener" style="display:none"><i class="fa-solid fa-arrow-up-right-from-square"></i> Open link</a><a class="btn btn-outline" href="{{ url_for('announcements_page') }}">All announcements</a><button class="btn btn-outline" type="button" onclick="closeModal('announcementDetailModal')">Close</button></div>
+  </div>
+</div>
+<script>
+function openAnnouncementDetail(el){var a={};try{a=JSON.parse(el.getAttribute('data-ann')||'{}');}catch(e){}
+  document.getElementById('annDetailTitle').textContent=a.title||'Announcement';
+  document.getElementById('annDetailMessage').textContent=a.message||'';
+  document.getElementById('annDetailMeta').textContent=[a.date,a.audience?('For: '+a.audience):'',a.priority?('Priority: '+a.priority):''].filter(Boolean).join('  ·  ');
+  var l=document.getElementById('annDetailLink');if(a.link&&/^https?:\/\//i.test(a.link)){l.href=a.link;l.style.display='';}else{l.removeAttribute('href');l.style.display='none';}
+  openModal('announcementDetailModal');}
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

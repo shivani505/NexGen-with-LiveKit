@@ -1,0 +1,509 @@
+{% extends "base.html" %}
+{% block title %}Courses{% endblock %}
+{% block page_title %}Courses{% endblock %}
+{% block page_crumb %}{% if student_view %}Your enrolled courses{% else %}Manage courses offered by your institute{% endif %}{% endblock %}
+{% block content %}
+{% if session.get('user_role') == 'admin' and not razorpay_enabled %}
+<div class="flash-msg error" style="margin-bottom:14px"><i class="fa-solid fa-circle-exclamation"></i> Online payment is not set up. Add your real <b>RAZORPAY_KEY_ID</b> and <b>RAZORPAY_KEY_SECRET</b> in <code>.env</code> and restart the app.</div>
+{% elif session.get('user_role') == 'admin' and razorpay_mode %}
+<div class="flash-msg success" style="margin-bottom:14px"><i class="fa-solid fa-circle-check"></i> Razorpay is connected in <b>{{ razorpay_mode|upper }}</b> mode.</div>
+{% endif %}
+{% macro course_card(c, mode, batches, pm, rz) %}
+{% set lbl = course_label(c) %}
+{% set cb = (batches|selectattr('course_id','equalto',c.id)|list|first) %}
+{% set is_free = (c.fee|default(0)|float == 0) or c.is_free %}
+<div class="cc-card" data-course-card data-href="{{ url_for('course_detail', course_id=c.id) }}">
+  <div class="cc-banner">
+    <a href="{{ url_for('course_detail', course_id=c.id) }}" class="cc-imglink" aria-label="Open {{ c.name }}"><img src="{{ course_banner(c) }}" alt="{{ c.name }}" loading="lazy"></a>
+    <span class="cc-label {{ lbl[1] }}">{{ lbl[0] }}</span>
+    {% if mode == 'admin' %}
+    <div class="cc-tools">
+      <button type="button" class="edit" title="Edit" onclick='openEditCourseModal({{ c|tojson }})'><i class="fa-solid fa-pen"></i></button>
+      <button type="button" class="delete" title="Delete" onclick="confirmDelete('courses',{{ c.id }},'{{ c.name|e }}')"><i class="fa-solid fa-trash"></i></button>
+    </div>
+    {% endif %}
+  </div>
+  <div class="cc-body">
+    <h3 class="cc-title"><a href="{{ url_for('course_detail', course_id=c.id) }}">{{ c.name }}</a></h3>
+    <p class="cc-desc">{{ c.description }}</p>
+    <div class="cc-meta">
+      <span><i class="fa-regular fa-clock"></i> {{ c.duration }}</span>
+      <span><i class="fa-solid fa-layer-group"></i> {{ c.category }}</span>
+      <span><i class="fa-solid fa-user-group"></i> {{ course_enrolled_count(c.id) }} enrolled</span>
+      {% if cb and cb.start_date %}<span><i class="fa-regular fa-calendar"></i> {{ cb.start_date }}</span>{% endif %}
+    </div>
+    {% if cb %}
+    <div class="cc-trainer"><span class="tav">{{ (trainer_name(cb.trainer_id) or '?')[:1]|upper }}</span><div><b>{{ trainer_name(cb.trainer_id) }}</b><small>{{ cb.name }}{% if cb.timing %} · {{ cb.timing }}{% endif %}</small></div></div>
+    {% else %}
+    <div class="cc-trainer"><span class="tav"><i class="fa-solid fa-user"></i></span><div><b>No batch yet</b></div></div>
+    {% endif %}
+    <div class="cc-foot">
+      <div>
+        <div class="cc-price">{% if is_free %}<span class="badge badge-green">FREE</span>{% else %}₹{{ '{:,}'.format((c.fee|default(0)|float)|int) }}{% endif %}</div>
+        <div class="cc-code">{{ c.code }}</div>
+      </div>
+      {% if mode == 'mine' %}
+        <span class="badge badge-green">Enrolled</span>
+      {% elif mode == 'admin' %}
+        {% if pm == 'razorpay' %}<span class="badge badge-green"><i class="fa-solid fa-shield-halved"></i> Razorpay</span>{% elif rz %}<span class="badge badge-amber"><i class="fa-solid fa-flask"></i> Demo Payment</span>{% else %}<span class="badge badge-gray">Setup required</span>{% endif %}
+      {% endif %}
+    </div>
+    <a class="cc-more" href="{{ url_for('course_detail', course_id=c.id) }}">View details &amp; syllabus <i class="fa-solid fa-arrow-right"></i></a>
+    {% if mode == 'enroll' %}
+    <button type="button" class="btn btn-primary btn-block enroll-trigger" data-course='{{ c|tojson|forceescape }}'><i class="fa-solid fa-user-plus"></i> {% if is_free %}Enroll Free{% else %}Enroll{% endif %}</button>
+    {% endif %}
+  </div>
+</div>
+{% endmacro %}
+{% if student_view %}
+<div class="card">
+  <div class="card-header"><h3><i class="fa-solid fa-compass"></i> Recommended Courses</h3><span class="badge badge-blue">{{ available_courses|length }} available</span></div>
+  <div class="card-body">
+    <p class="cell-muted" style="margin-bottom:18px;">Explore other courses offered by your institute and enroll with your preferred batch.</p>
+    <div class="cc-grid" style="padding:0;">
+      {% for c in available_courses %}{{ course_card(c, 'enroll', batches, payment_mode, razorpay_enabled) }}
+      {% else %}<div class="cc-empty">No active courses are available right now.</div>{% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:18px;">
+  <div class="card-header"><h3><i class="fa-solid fa-circle-check"></i> Your Enrollments</h3></div>
+  <div class="table-wrap"><table class="data-table"><thead><tr><th>Course</th><th>Batch</th><th>Trainer</th><th>Enrollment Date</th></tr></thead><tbody>
+  {% for e in enrollments %}{% set ec = (courses|selectattr('id','equalto',e.course_id|int)|list|first) %}{% set eb = (batches|selectattr('id','equalto',e.batch_id|int)|list|first) %}{% if ec %}<tr><td class="cell-strong">{{ ec.name }}</td><td>{% if eb %}<strong>{{ eb.name }}</strong><div class="cell-muted">{{ eb.timing }}</div>{% else %}—{% endif %}</td><td>{% if eb %}{{ trainer_name(eb.trainer_id) }}{% else %}—{% endif %}</td><td>{{ e.enrollment_date or '—' }}</td></tr>{% endif %}{% endfor %}
+  </tbody></table></div>
+</div>
+{% endif %}
+<div class="card">
+  <div class="card-header">
+    <h3><i class="fa-solid fa-book"></i>&nbsp; {% if student_view %}My Courses{% else %}All Courses{% endif %} <span class="badge badge-blue">{{ courses|length }}</span></h3>
+    {% if session.get('user_role') == 'admin' %}<button class="btn btn-primary" onclick="openAddCourseModal()"><i class="fa-solid fa-plus"></i> Add Course</button>{% endif %}
+  </div>
+  <div class="toolbar">
+    <div class="search-box"><i class="fa-solid fa-magnifying-glass" style="color:var(--gray-500)"></i><input type="text" id="courseCardSearch" placeholder="Search courses by name or code..." oninput="filterCourseCards()"></div>
+  </div>
+  <div class="cc-grid" id="courseCardGrid">
+    {% for c in courses %}{{ course_card(c, ('mine' if student_view else ('admin' if session.get('user_role')=='admin' else 'view')), batches, payment_mode, razorpay_enabled) }}
+    {% endfor %}
+    <div class="cc-empty" id="courseCardEmpty" style="{{ '' if not courses else 'display:none;' }}">No courses found.</div>
+  </div>
+</div>
+
+{% if not student_view and session.get('user_role')=='admin' %}
+<div class="modal-overlay" id="courseModal"><div class="modal-box"><div class="modal-header"><h3 id="courseModalTitle">Add Course</h3><button class="modal-close" onclick="closeModal('courseModal')"><i class="fa-solid fa-xmark"></i></button></div><form id="courseForm"><div class="modal-body"><div class="form-grid">
+<div class="full form-group"><label>Course Name</label><input name="name" class="form-control" required></div>
+<div class="form-group"><label>Course Code (auto-generated)</label><input name="code" id="courseCode" class="form-control" readonly placeholder="Generated from course name"></div>
+<div class="form-group"><label>Category</label><select name="category" class="form-control" required><option value="">Choose category</option>{% for category in categories %}<option value="{{ category }}">{{ category }}</option>{% endfor %}</select></div>
+<div class="form-group"><label>Duration (weeks only)</label><div class="input-suffix"><input name="duration" class="form-control" type="text" inputmode="numeric" pattern="[1-9][0-9]*" placeholder="e.g. 24" required><span>Weeks</span></div></div>
+<div class="form-group"><label>Total Fees (₹)</label><input type="number" name="fee" class="form-control" min="0" value="0" required><div class="cell-muted" style="margin-top:5px;">Enter 0 for a free course.</div></div>
+<div class="form-group"><label>Online Payment</label><input class="form-control" value="Razorpay Checkout" disabled></div>
+<div class="full" style="margin-top:8px;padding:14px;border:1px solid var(--gray-200);border-radius:12px;background:var(--gray-50)"><h4 style="margin:0 0 12px;color:var(--navy-900)"><i class="fa-solid fa-layer-group"></i> Batch Details</h4><div class="form-grid">
+<div class="form-group"><label>Batch Name</label><input name="batch_name" class="form-control" placeholder="e.g. Morning Batch A" required></div>
+<div class="form-group"><label>Trainer</label><select name="batch_trainer_id" class="form-control" required><option value="">Select Trainer</option>{% for t in trainers %}<option value="{{t.id}}">{{t.name}}</option>{% endfor %}</select></div>
+<div class="form-group"><label>Start Date</label><input type="date" name="batch_start_date" class="form-control" required></div>
+<div class="form-group"><label>End Date</label><input type="date" name="batch_end_date" class="form-control" required></div>
+<div class="form-group"><label>Capacity</label><input type="number" name="batch_capacity" class="form-control" min="1" required></div>
+
+</div></div>
+
+<div class="full form-group"><label>Description</label><textarea name="description" class="form-control" rows="3"></textarea></div>
+</div></div><div class="modal-footer"><button type="button" class="btn btn-outline" onclick="closeModal('courseModal')">Cancel</button><button class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save Course</button></div></form></div></div>
+{% endif %}
+
+{% if student_view and available_courses %}
+<div class="modal-overlay" id="enrollModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3>Course Registration &amp; Payment</h3>
+      <button class="modal-close" onclick="closeModal('enrollModal')"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <div id="enrollCourseInfo"></div>
+
+      <div class="form-group" style="margin-top:16px;">
+        <label>Select Batch</label>
+        <select id="enrollBatch" class="form-control"></select>
+      </div>
+
+      <div id="enrollPayment" style="margin-top:16px;padding:16px;background:var(--gray-50);border:1px solid var(--gray-200);border-radius:12px;"></div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-outline" onclick="closeModal('enrollModal')">Cancel</button>
+      <button type="button" class="btn btn-primary" id="razorpayPayBtn" onclick="startRazorpayPayment()">
+        <i class="fa-solid fa-credit-card"></i> Pay &amp; Enroll
+      </button>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+document.addEventListener('click',function(e){
+  var card=e.target.closest('[data-course-card]'); if(!card) return;
+  if(e.target.closest('a,button,input,select,textarea,form')) return;
+  window.location.href=card.dataset.href;
+});
+function filterCourseCards(){
+  var q=(document.getElementById('courseCardSearch').value||'').toLowerCase().trim();
+  var shown=0;
+  document.querySelectorAll('#courseCardGrid [data-course-card]').forEach(function(card){
+    var ok=card.innerText.toLowerCase().indexOf(q)!==-1;
+    card.style.display=ok?'':'none'; if(ok) shown++;
+  });
+  var e=document.getElementById('courseCardEmpty'); if(e) e.style.display=shown?'none':'';
+}
+</script>
+{% if student_view and available_courses %}
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+{% endif %}
+<script>
+{% if not student_view and session.get('user_role')=='admin' %}
+var courseEditId=null;
+function openAddCourseModal(){courseEditId=null;document.getElementById('courseModalTitle').innerText='Add Course';document.getElementById('courseForm').reset();document.getElementById('courseCode').value='';var today=new Date().toISOString().slice(0,10);document.querySelector('[name=batch_end_date]').min=today;openModal('courseModal');}
+function openEditCourseModal(c){courseEditId=c.id;document.getElementById('courseModalTitle').innerText='Edit Course';document.getElementById('courseForm').reset();prefillForm('courseForm',Object.assign({},c,{duration:String(c.duration||'').match(/\d+/)?String(c.duration).match(/\d+/)[0]:''}));document.getElementById('courseCode').value=c.code||'';var b=({{ batches|tojson }}).find(function(x){return Number(x.course_id)===Number(c.id);});if(b){prefillForm('courseForm',{batch_name:b.name,batch_trainer_id:b.trainer_id,batch_start_date:b.start_date,batch_end_date:b.end_date,batch_capacity:b.capacity,batch_status:b.status});}openModal('courseModal');}
+function makeCourseCode(name){var words=(name||'').toUpperCase().match(/[A-Z0-9]+/g)||[];var prefix=words.slice(0,5).map(function(w){return w[0]}).join('')||'CRS';return prefix+'-001';}
+document.querySelector('#courseForm [name=name]').addEventListener('input',function(){if(!courseEditId)document.getElementById('courseCode').value=makeCourseCode(this.value);});
+(function(){var f=document.getElementById('courseForm');if(!f)return;var weeks=f.querySelector('[name=duration]'),start=f.querySelector('[name=batch_start_date]'),end=f.querySelector('[name=batch_end_date]');function calc(){if(!start||!end||!start.value)return;var n=Math.max(1,parseInt(weeks.value||'4',10)||4);var d=new Date(start.value+'T12:00:00');d.setDate(d.getDate()+n*7);end.value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}if(end)end.readOnly=true;if(start)start.addEventListener('change',calc);if(weeks)weeks.addEventListener('input',calc);f.addEventListener('reset',function(){setTimeout(calc,0);});})();
+function clockLabel(v,ampm){if(!v)return '';var a=v.split(':');var h=Number(a[0])%12;if(h===0)h=12;return h+':'+a[1]+' '+ampm;}
+document.getElementById('courseForm').addEventListener('submit',function(e){e.preventDefault();var f=this;var d=f.querySelector('[name=duration]');d.value=String(parseInt(d.value,10))+' Weeks';submitEntityForm('courses',courseEditId?'PUT':'POST',f,courseEditId);});
+{% endif %}
+{% if student_view and available_courses %}
+var selectedCourse=null;
+var allBatches={{ batches|tojson }};
+var razorpayEnabled={{ 'true' if razorpay_enabled else 'false' }};
+var razorpayKeyId={{ razorpay_key_id|tojson }};
+var paymentMode={{ payment_mode|tojson }};
+
+function escapeHtml(value){
+  return String(value==null?'':value).replace(/[&<>'"]/g,function(ch){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[ch];
+  });
+}
+
+function openEnrollModal(c){
+  if(!c || !c.id){
+    showToast('Unable to open this course. Please refresh and try again.','error');
+    return;
+  }
+  selectedCourse=c;
+
+  var info=document.getElementById('enrollCourseInfo');
+  var sel=document.getElementById('enrollBatch');
+  if(!info || !sel){
+    showToast('Enrollment window could not be loaded. Please refresh the page.','error');
+    return;
+  }
+
+  var isFree = Number(c.fee||0) === 0 || c.is_free === true;
+  info.innerHTML=
+    '<strong>'+escapeHtml(c.name)+'</strong>'+
+    '<div class="cell-muted">Duration: '+escapeHtml(c.duration)+
+    (isFree ? ' · <strong style="color:var(--success,#16834b)">FREE</strong>' : ' · Total Fee: ₹'+Number(c.fee||0).toLocaleString('en-IN')) + '</div>';
+
+  var bs=allBatches.filter(function(b){
+    return Number(b.course_id)===Number(c.id) &&
+           b.status!=="Completed" &&
+           Number(b.enrolled||0)<Number(b.capacity||0);
+  });
+
+  sel.innerHTML='';
+  bs.forEach(function(b){
+    var o=document.createElement('option');
+    o.value=b.id;
+    o.textContent=b.name+(b.timing?' · '+b.timing:'')+' · '+(b.enrolled||0)+'/'+(b.capacity||0)+' seats';
+    sel.appendChild(o);
+  });
+
+  if(!bs.length){
+    var empty=document.createElement('option');
+    empty.value='';
+    empty.textContent='No seats available';
+    sel.appendChild(empty);
+  }
+
+  var payment=document.getElementById('enrollPayment');
+  var payBtn=document.getElementById('razorpayPayBtn');
+
+  if(isFree){
+    payment.innerHTML=
+      '<strong>Free course</strong>'+
+      '<div class="cell-muted" style="margin-top:6px;">No payment is required. Click “Enroll Free” to join this course immediately.</div>';
+  }else if(!razorpayEnabled){
+    payment.innerHTML=
+      '<strong>Payment is not available</strong>'+
+      '<div class="cell-muted" style="margin-top:6px;">The institute admin must configure payment before enrollment.</div>';
+  }else if(!bs.length){
+    payment.innerHTML=
+      '<strong>No seats available</strong>'+
+      '<div class="cell-muted" style="margin-top:6px;">Please choose another course or batch.</div>';
+  }else if(paymentMode==='demo'){
+    payment.innerHTML=
+      '<strong>Demo payment mode</strong>'+
+      '<div class="cell-muted" style="margin-top:6px;">'+
+      'This local/test package completes the payment and enrollment workflow without charging a real account. Add Razorpay Test Mode keys and set PAYMENT_MODE=razorpay for real Razorpay Checkout.'+
+      '</div>';
+  }else{
+    payment.innerHTML=
+      '<strong>Secure payment with Razorpay</strong>'+
+      '<div class="cell-muted" style="margin-top:6px;">'+
+      'Pay ₹'+Number(c.fee||0).toLocaleString('en-IN')+
+      ' using UPI, cards or other methods available in Razorpay Checkout.'+
+      '</div>';
+  }
+
+  if(payBtn){
+    payBtn.disabled=(!isFree && !razorpayEnabled) || !bs.length;
+    payBtn.title=(!isFree && !razorpayEnabled)?'Payment is not configured':(!bs.length?'No seats available':'');
+    payBtn.innerHTML = isFree
+      ? '<i class="fa-solid fa-gift"></i> Enroll Free'
+      : (paymentMode==='demo'
+        ? '<i class="fa-solid fa-flask"></i> Demo Pay &amp; Enroll'
+        : '<i class="fa-solid fa-credit-card"></i> Pay &amp; Enroll');
+  }
+
+  openModal('enrollModal');
+}
+
+function startRazorpayPayment(){
+  if(!selectedCourse){
+    showToast('Please select a course first.','error');
+    return;
+  }
+
+  var bid=document.getElementById('enrollBatch').value;
+  if(!bid){
+    showToast('Please select an available batch first.','error');
+    return;
+  }
+
+  var isFree = Number(selectedCourse.fee||0) === 0 || selectedCourse.is_free === true;
+  var payBtn=document.getElementById('razorpayPayBtn');
+
+  if(isFree){
+    if(payBtn) payBtn.disabled=true;
+    fetch('/api/course/free-enroll',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Accept':'application/json'},
+      body:JSON.stringify({course_id:Number(selectedCourse.id),batch_id:Number(bid)}),
+      credentials:'same-origin'
+    })
+    .then(function(r){
+      return r.text().then(function(text){
+        var d={}; try{d=JSON.parse(text);}catch(e){d={error:text||'Unexpected server response'};}
+        return {ok:r.ok && !r.redirected && (r.headers.get('content-type')||'').toLowerCase().includes('application/json'),status:r.status,redirected:r.redirected,d:d};
+      });
+    })
+    .then(function(x){
+      if(!x.ok) throw new Error(x.d.error||('Free enrollment failed (HTTP '+x.status+').'));
+      showToast(x.d.message||'Free course enrolled successfully.','success');
+      closeModal('enrollModal');
+      setTimeout(function(){ window.location.href='{{ url_for("courses_page") }}'; },700);
+    })
+    .catch(function(err){
+      console.error(err);
+      showToast(err.message||'Free enrollment failed.','error');
+      if(payBtn) payBtn.disabled=false;
+    });
+    return;
+  }
+
+  if(!razorpayEnabled){
+    showToast('Payment is not configured on the server yet.','error');
+    return;
+  }
+
+  if(paymentMode==='demo'){
+    if(payBtn) payBtn.disabled=true;
+    fetch('/api/payment/demo-enroll',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Accept':'application/json'},
+      body:JSON.stringify({course_id:Number(selectedCourse.id),batch_id:Number(bid)}),
+      credentials:'same-origin'
+    })
+    .then(function(r){
+      return r.text().then(function(text){
+        var d={}; try{d=JSON.parse(text);}catch(e){d={error:text||'Unexpected server response'};}
+        return {ok:r.ok && !r.redirected && (r.headers.get('content-type')||'').toLowerCase().includes('application/json'),status:r.status,redirected:r.redirected,d:d};
+      });
+    })
+    .then(function(x){
+      if(!x.ok) throw new Error(x.d.error||('Enrollment failed (HTTP '+x.status+').'));
+      showToast(x.d.message||'Payment successful and course enrolled.','success');
+      closeModal('enrollModal');
+      setTimeout(function(){ window.location.href='{{ url_for("courses_page") }}'; },700);
+    })
+    .catch(function(err){
+      console.error(err);
+      showToast(err.message||'Demo payment failed.','error');
+      if(payBtn) payBtn.disabled=false;
+    });
+    return;
+  }
+
+  if(!razorpayKeyId){
+    showToast('Razorpay is not configured on the server yet.','error');
+    return;
+  }
+  if(payBtn) payBtn.disabled=true;
+
+  fetch('/api/razorpay/create-order',{
+    method:'POST',
+    headers:{'Content-Type':'application/json','Accept':'application/json'},
+    body:JSON.stringify({
+      course_id:Number(selectedCourse.id),
+      batch_id:Number(bid)
+    }),
+    credentials:'same-origin'
+  })
+  .then(function(r){
+    return r.text().then(function(text){
+      var d={};
+      try{d=JSON.parse(text);}catch(e){d={error:text||'Unexpected server response'};}
+      return {ok:r.ok && !r.redirected && (r.headers.get('content-type')||'').toLowerCase().includes('application/json'),status:r.status,redirected:r.redirected,d:d};
+    });
+  })
+  .then(function(x){
+    if(!x.ok){
+      throw new Error(x.d.error||('Unable to create payment order (HTTP '+x.status+').'));
+    }
+
+    function openCheckout(){ openRazorpayCheckout(x.d,payBtn); }
+    if(typeof Razorpay==='undefined'){
+      return loadRazorpayCheckout().then(openCheckout);
+    }
+    openCheckout();
+  })
+  .catch(function(err){
+    console.error(err);
+    showToast(err.message||'Unable to start Razorpay payment.','error');
+    if(payBtn) payBtn.disabled=false;
+  });
+}
+
+function loadRazorpayCheckout(){
+  return new Promise(function(resolve,reject){
+    if(typeof Razorpay!=='undefined'){resolve();return;}
+    var sc=document.createElement('script');sc.src='https://checkout.razorpay.com/v1/checkout.js';sc.async=true;
+    sc.onload=function(){typeof Razorpay!=='undefined'?resolve():reject(new Error('Razorpay Checkout could not be loaded. Please refresh the page.'));};
+    sc.onerror=function(){reject(new Error('Razorpay Checkout could not be loaded. Check your internet connection and try again.'));};
+    document.head.appendChild(sc);
+  });
+}
+function openRazorpayCheckout(d,payBtn){
+    var options={
+      key:d.key_id,
+      amount:d.amount,
+      currency:d.currency,
+      name:'{{ institution_name|e }}',
+      description:d.course,
+      order_id:d.order_id,
+      prefill:{
+        name:d.student_name||'',
+        email:d.student_email||'',
+        contact:d.student_phone||''
+      },
+      theme:{color:'#0f2747'},
+      retry:{enabled:true,max_count:3},
+      notes:{course_id:String(selectedCourse.id)},
+      modal:{
+        escape:false,
+        confirm_close:true,
+        ondismiss:function(){
+          if(payBtn) payBtn.disabled=false;
+          showToast('Payment window closed. Your course has not been enrolled.','error');
+        }
+      },
+      handler:function(response){
+        showToast('Payment received. Verifying and enrolling you...','success');
+        verifyRazorpayPayment(response,payBtn);
+      }
+    };
+
+    var rzp=new Razorpay(options);
+    rzp.on('payment.failed',function(response){
+      console.error('Razorpay payment failed',response.error);
+      if(payBtn) payBtn.disabled=false;
+      showToast((response&&response.error&&response.error.description)?('Payment failed: '+response.error.description):'Payment failed or was cancelled. The course was not enrolled.','error');
+    });
+    rzp.open();
+}
+
+function verifyRazorpayPayment(response,payBtn){
+  fetch('/api/razorpay/verify',{
+    method:'POST',
+    headers:{'Content-Type':'application/json','Accept':'application/json'},
+    body:JSON.stringify({
+      razorpay_order_id:response.razorpay_order_id,
+      razorpay_payment_id:response.razorpay_payment_id,
+      razorpay_signature:response.razorpay_signature
+    }),
+    credentials:'same-origin'
+  })
+  .then(function(r){
+    return r.text().then(function(text){
+      var d={};
+      try{d=JSON.parse(text);}catch(e){d={error:text||'Unexpected server response'};}
+      return {ok:r.ok && !r.redirected && (r.headers.get('content-type')||'').toLowerCase().includes('application/json'),status:r.status,redirected:r.redirected,d:d};
+    });
+  })
+  .then(function(x){
+    if(!x.ok){
+      throw new Error(x.d.error||('Payment verification failed (HTTP '+x.status+').'));
+    }
+    showToast(x.d.message||'Payment successful and course enrolled successfully.','success');
+    closeModal('enrollModal');
+    setTimeout(function(){
+      window.location.href='{{ url_for("courses_page") }}';
+    },700);
+  })
+  .catch(function(err){
+    console.error(err);
+    showToast(err.message||'Payment verification failed.','error');
+    if(payBtn) payBtn.disabled=false;
+  });
+}
+
+document.querySelectorAll('.enroll-trigger').forEach(function(btn){
+  btn.addEventListener('click',function(){
+    var raw=this.getAttribute('data-course');
+    try{
+      openEnrollModal(JSON.parse(raw));
+    }catch(e){
+      console.error(e);
+      showToast('Unable to load this course. Please refresh and try again.','error');
+    }
+  });
+});
+{% endif %}
+{% if student_view and available_courses %}
+const requestedCourseId = new URLSearchParams(window.location.search).get('enroll');
+if (requestedCourseId) {
+  const requested = {{ available_courses|tojson }}.find(function(c){ return String(c.id) === String(requestedCourseId); });
+  if (requested) { setTimeout(function(){ openEnrollModal(requested); }, 150); }
+}
+{% endif %}
+
+// Live course-code preview uses the same name-prefix convention as the server.
+(function(){
+  const form=document.getElementById('courseForm');
+  if(!form) return;
+  const name=form.querySelector('[name="name"]'), code=form.querySelector('#courseCode');
+  const existing={{ courses|tojson }};
+  function updateCode(){
+    const words=(name.value.toUpperCase().match(/[A-Z0-9]+/g)||[]);
+    const prefix=words.slice(0,5).map(w=>w[0]).join('')||'CRS';
+    const used=new Set(existing.map(c=>String(c.code||'')));
+    let n=1; while(used.has(prefix+'-'+String(n).padStart(3,'0'))) n++;
+    code.value=name.value.trim()?prefix+'-'+String(n).padStart(3,'0'):'';
+  }
+  name.addEventListener('input',updateCode);
+  const today=new Date(); const localToday=new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  const start=form.querySelector('[name="batch_start_date"]'), end=form.querySelector('[name="batch_end_date"]');
+  if(start){start.min=localToday; start.addEventListener('change',()=>{if(end){end.min=start.value||localToday;if(end.value&&end.value<start.value)end.value=start.value;}});}
+  if(end) end.min=localToday;
+})();
+
+if(new URLSearchParams(location.search).get('open')==='add'){const cleanUrl=new URL(window.location.href);cleanUrl.searchParams.delete('open');window.history.replaceState({},document.title,cleanUrl.pathname+cleanUrl.search+cleanUrl.hash);setTimeout(openAddCourseModal,150);}
+</script>
+{% endblock %}

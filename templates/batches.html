@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% block title %}Batches{% endblock %}
+{% block page_title %}Batches{% endblock %}
+{% block page_crumb %}Manage batch schedules, trainers and enrollment{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <h3><i class="fa-solid fa-layer-group"></i>&nbsp; All Batches <span class="badge badge-blue">{{ batches|length }}</span></h3>
+    <div class="page-actions">
+      {% if session.get('user_role') == 'admin' %}<button class="btn btn-primary" onclick="openAddBatchModal()"><i class="fa-solid fa-plus"></i> Add Batch</button>{% endif %}
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="search-box">
+      <i class="fa-solid fa-magnifying-glass" style="color:var(--gray-500)"></i>
+      <input type="text" placeholder="Search batches..." data-search-for="batchesTable" oninput="applyFilters('batchesTable')">
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table" id="batchesTable">
+      <thead>
+        <tr><th>Batch</th><th>Course</th><th>Trainer</th><th>Dates</th><th>Enrollment</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+        {% for b in batches %}
+        <tr data-row data-id="{{ b.id }}" data-entity="batches">
+          <td class="cell-strong">{{ b.name }}</td>
+          <td>{{ course_name(b.course_id) }}</td>
+          <td>{{ trainer_name(b.trainer_id) }}</td>
+          <td class="cell-muted">{{ b.start_date }} → {{ b.end_date }}</td>
+          <td>
+            <div class="progress-wrap">
+              <div class="progress-track"><div class="progress-fill" style="width:{{ ((b.enrolled|default(0)|int) / ((b.capacity|default(0)|int) or 1) * 100) | round | int }}%;"></div></div>
+              <span>{{ b.enrolled|default(0) }}/{{ b.capacity|default(0) }}</span>
+            </div>
+          </td>
+          <td>
+            {% if session.get('user_role') == 'admin' %}<div class="row-actions">
+              <button class="action-btn edit" title="Edit" onclick='openEditBatchModal({{ b|tojson }})'><i class="fa-solid fa-pen"></i></button>
+              <button class="action-btn delete" title="Delete" onclick="confirmDelete('batches', {{ b.id }}, '{{ b.name|e }}')"><i class="fa-solid fa-trash"></i></button>
+            </div>{% else %}<span class="cell-muted">View only</span>{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+        <tr class="empty-row" style="display:none;"><td colspan="6">No batches match your search.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="modal-overlay" id="batchModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="batchModalTitle">Add Batch</h3>
+      <button class="modal-close" onclick="closeModal('batchModal')"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <form id="batchForm">
+      <div class="modal-body">
+        <div class="form-grid">
+          <div class="full form-group">
+            <label>Batch Name</label>
+            <input type="text" name="name" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label>Course</label>
+            <select name="course_id" class="form-control" required>
+              <option value="" disabled selected>Select course</option>
+              {% for c in courses %}<option value="{{ c.id }}" data-duration-weeks="{{ (c.duration|string).split(' ')[0] }}">{{ c.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Trainer</label>
+            <select name="trainer_id" class="form-control" required style="pointer-events:none;background:var(--gray-100,#f3f4f6);" tabindex="-1" title="Set automatically from the selected course">
+              {% for t in trainers %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Start Date</label>
+            <input type="date" name="start_date" class="form-control" required>
+          </div>
+          <div class="form-group">
+            <label>End Date</label>
+            <input type="date" name="end_date" class="form-control" required readonly title="Taken from the selected course">
+          </div>
+          <input type="hidden" name="timing" id="batchTiming" value="">
+          <div class="form-group">
+            <label>Capacity</label>
+            <input type="number" name="capacity" class="form-control" min="1" required>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" onclick="closeModal('batchModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-floppy-disk"></i> Save Batch</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+var batchEditId = null;
+function syncBatchTiming(){ document.getElementById('batchTiming').value=''; }
+function openAddBatchModal(){
+  batchEditId = null;
+  document.getElementById('batchModalTitle').innerText = 'Add Batch';
+  document.getElementById('batchForm').reset();
+  syncBatchTiming();
+  openModal('batchModal');
+}
+function openEditBatchModal(batch){
+  batchEditId = batch.id;
+  document.getElementById('batchModalTitle').innerText = 'Edit Batch';
+  document.getElementById('batchForm').reset();
+  prefillForm('batchForm', batch);
+  document.querySelector('#batchForm [name="start_date"]').readOnly=false;
+  syncBatchTiming(); if(window.applyBatchCourse&&!batch.start_date)window.applyBatchCourse();
+  openModal('batchModal');
+}
+(function(){
+  const form=document.getElementById('batchForm');
+  form.addEventListener('submit',syncBatchTiming);
+  const today=new Date(); const minDate=new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  const start=form.querySelector('[name="start_date"]'), end=form.querySelector('[name="end_date"]'), course=form.querySelector('[name="course_id"]');
+  start.min=minDate; end.min=minDate;
+  function calculateBatchEnd(){
+    if(!start.value)return;
+    const opt=course.options[course.selectedIndex]; const weeks=Math.max(1,parseInt(opt&&opt.dataset.durationWeeks||'4',10)||4);
+    const d=new Date(start.value+'T12:00:00'); d.setDate(d.getDate()+weeks*7);
+    end.value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); end.min=start.value;
+  }
+  const DEFAULTS={{ (course_defaults or {})|tojson }}, trainerSel=form.querySelector('[name="trainer_id"]');
+  function applyCourse(){
+    const d=DEFAULTS[course.value]||{};
+    if(d.trainer_id){trainerSel.value=d.trainer_id;}
+    if(d.start_date&&d.end_date){start.value=d.start_date;end.value=d.end_date;start.readOnly=true;start.min='';}
+    else{start.readOnly=false;start.min=minDate;calculateBatchEnd();}
+  }
+  course.addEventListener('change',applyCourse);
+  start.addEventListener('change',calculateBatchEnd);
+  form.addEventListener('reset',function(){setTimeout(applyCourse,0);});
+  window.applyBatchCourse=applyCourse;
+})();
+if (new URLSearchParams(window.location.search).get('open') === 'add') { const cleanUrl = new URL(window.location.href); cleanUrl.searchParams.delete('open'); window.history.replaceState({}, document.title, cleanUrl.pathname + cleanUrl.search + cleanUrl.hash); setTimeout(openAddBatchModal, 150); }
+document.getElementById('batchForm').addEventListener('submit', function(e){
+  e.preventDefault();
+  submitEntityForm('batches', batchEditId ? 'PUT' : 'POST', this, batchEditId);
+});
+</script>
+{% endblock %}
